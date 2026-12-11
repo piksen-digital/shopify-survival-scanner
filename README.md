@@ -1,0 +1,1 @@
+# shopify-survival-scanner
