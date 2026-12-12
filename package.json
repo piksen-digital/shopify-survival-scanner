@@ -1,15 +1,15 @@
-       {
-         "name": "shopify-2027-survival-scanner",
-         "private": true,
-         "scripts": {
-           "deploy": "npx wrangler deploy"
-         },
-         "dependencies": {
-           "hono": "^4.11.0"
-         },
-         "devDependencies": {
-           "@cloudflare/workers-types": "^4.20261201.0",
-           "typescript": "^5.7.0",
-           "wrangler": "^4.0.0"
-         }
-       }
+{
+  "name": "shopify-2027-survival-scanner",
+  "private": true,
+  "scripts": {
+    "deploy": "npx wrangler deploy"
+  },
+  "dependencies": {
+    "hono": "^4.13.24"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261207.1",
+    "typescript": "^5.7.0",
+    "wrangler": "^4.171.1"
+  }
+}
