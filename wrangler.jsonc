@@ -1,14 +1,23 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "gadget-escape-client-app",
+  "name": "shopify-survival-scanner",
+  "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"],
-  "main": "./workers/app.ts",
+  "observability": {
+    "enabled": true
+  },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "client-app-db",
       "database_id": "8a148cbd-a0fd-4280-adac-c692984cc24b"
     }
-  ]
+  ],
+  "vars": {
+    "PAYPAL_MODE": "sandbox",
+    "PAYPAL_CLIENT_ID": "BAAOirgZSOqZpy61yZkAWL__Mk9WEKR5EbtbHg7vHR5SjWyXQXljKVLfup8_xYrJPLrDkvPGfWnK1ZMWI0"
+  },
+  "secrets": {
+    "required": ["PAYPAL_CLIENT_SECRET"]
+  }
 }
