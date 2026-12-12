@@ -2,6 +2,9 @@ import { Hono } from "hono";
 
 type Env = {
   DB: D1Database;
+  PAYPAL_CLIENT_ID: string;
+  PAYPAL_CLIENT_SECRET: string;
+  PAYPAL_MODE?: string; // "sandbox" | "live"
 };
 
 interface Finding {
@@ -25,7 +28,48 @@ interface AuditResult {
   createdAt: string;
 }
 
+const PRODUCTS = {
+  audit_299: {
+    sku: "audit_299",
+    name: "48-Hr 2027 Admin & Gadget Codebase Audit",
+    price: "299.00",
+  },
+  migration_750: {
+    sku: "migration_750",
+    name: "Tier-1 Gadget / ScriptTag Migration Deposit",
+    price: "750.00",
+  },
+} as const;
+
+type ProductSku = keyof typeof PRODUCTS;
+
 const app = new Hono<{ Bindings: Env }>();
+
+function paypalBaseUrl(env: Env): string {
+  return env.PAYPAL_MODE === "live"
+    ? "https://api-m.paypal.com"
+    : "https://api-m.sandbox.paypal.com";
+}
+
+async function getPayPalAccessToken(env: Env): Promise<string> {
+  if (!env.PAYPAL_CLIENT_ID || !env.PAYPAL_CLIENT_SECRET) {
+    throw new Error("PayPal credentials are not configured.");
+  }
+  const auth = btoa(`${env.PAYPAL_CLIENT_ID}:${env.PAYPAL_CLIENT_SECRET}`);
+  const res = await fetch(`${paypalBaseUrl(env)}/v1/oauth2/token`, {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${auth}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: "grant_type=client_credentials",
+  });
+  if (!res.ok) {
+    throw new Error(`PayPal OAuth failed (${res.status})`);
+  }
+  const data = (await res.json()) as { access_token: string };
+  return data.access_token;
+}
 
 function normalizeDomain(raw: string): string {
   const cleaned = raw
@@ -59,8 +103,7 @@ async function scanShopifyStorefront(domain: string): Promise<AuditResult> {
   const targetUrl = `https://${domain}/`;
   const res = await fetch(targetUrl, {
     headers: {
-      "User-Agent":
-        "Mozilla/5.0 (compatible; Shopify2027SurvivalAudit/1.0)",
+      "User-Agent": "Mozilla/5.0 (compatible; Shopify2027SurvivalAudit/1.0)",
       Accept: "text/html,application/xhtml+xml",
     },
     redirect: "follow",
@@ -80,7 +123,6 @@ async function scanShopifyStorefront(domain: string): Promise<AuditResult> {
     throw new Error("Target site does not appear to be a Shopify storefront.");
   }
 
-  // 1. Detect Gadget.dev (*.gadget.app) dependencies anywhere in storefront HTML
   const gadgetMatches = Array.from(
     new Set(
       (html.match(/https?:\/\/[a-z0-9-]+\.gadget\.app[^\s"'<>\\]*/gi) ?? []).map(
@@ -89,7 +131,6 @@ async function scanShopifyStorefront(domain: string): Promise<AuditResult> {
     )
   );
 
-  // 2. Parse Shopify's asyncLoad array (legacy ScriptTag injection surface)
   const asyncLoadUrls: string[] = [];
   const asyncLoadBlockMatch = html.match(
     /function\s+asyncLoad\(\)\s*\{[\s\S]*?var\s+urls\s*=\s*\[([^\]]*)\]/
@@ -104,7 +145,6 @@ async function scanShopifyStorefront(domain: string): Promise<AuditResult> {
     }
   }
 
-  // 3. Detect Theme App Extensions (modern replacement surface)
   const appExtensions = Array.from(
     new Set(
       (
@@ -118,7 +158,6 @@ async function scanShopifyStorefront(domain: string): Promise<AuditResult> {
     )
   );
 
-  // 4. Detect Web Pixels (Shopify Customer Events)
   const webPixels = Array.from(
     new Set(
       (html.match(/"type":"app"[^}]*"appLabel":"([^"]+)"/g) ?? []).map((m) => {
@@ -128,7 +167,6 @@ async function scanShopifyStorefront(domain: string): Promise<AuditResult> {
     )
   );
 
-  // 5. Detect legacy checkout.liquid / Shopify Scripts references if exposed in HTML/JS
   const legacyLiquidHits = [
     ...(html.includes("checkout.liquid") ? ["checkout.liquid reference"] : []),
     ...(html.includes("Shopify.Checkout.OrderStatus")
@@ -136,7 +174,6 @@ async function scanShopifyStorefront(domain: string): Promise<AuditResult> {
       : []),
   ];
 
-  // Build Risk Findings
   const findings: Finding[] = [];
   let riskScore = 0;
 
@@ -178,7 +215,8 @@ async function scanShopifyStorefront(domain: string): Promise<AuditResult> {
 
   findings.push({
     severity: "INFO",
-    deadline: "Jan 1, 2027 (Public Apps) / Jan 15 (Admin Warnings) / Apr 1 (403 Cutoff)",
+    deadline:
+      "Jan 1, 2027 (Public Apps) / Jan 15 (Admin Warnings) / Apr 1 (403 Cutoff)",
     title: "Backend & Admin App Audit Required (Cannot Be Scanned Externally)",
     detail:
       "External HTML scanning cannot inspect private backend apps for Jan 1, 2027 expiring offline tokens, Nov 2026 IP allowlist compliance, or internal custom apps hosted on Gadget.dev. Run the authenticated Dev/Admin check to clear hidden API breakages.",
@@ -226,7 +264,7 @@ function renderPage(title: string, bodyHtml: string): string {
     .wrap{max-width:860px;margin:0 auto}
     .card{background:#131a2e;border:1px solid #26314f;border-radius:12px;padding:24px;margin-bottom:20px}
     h1,h2,h3{margin-top:0;color:#fff}
-    input{width:100%;max-width:460px;padding:12px 14px;border-radius:8px;border:1px solid #35446b;background:#0b1020;color:#fff;font-size:16px}
+    input[type="text"],input:not([type]){width:100%;max-width:460px;padding:12px 14px;border-radius:8px;border:1px solid #35446b;background:#0b1020;color:#fff;font-size:16px}
     button{padding:12px 20px;border-radius:8px;border:none;background:#10b981;color:#052e16;font-weight:700;font-size:16px;cursor:pointer}
     button:hover{background:#34d399}
     .badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700}
@@ -309,6 +347,12 @@ app.get("/report/:id", async (c) => {
     );
   }
 
+  const paidOrder = await c.env.DB.prepare(
+    "SELECT * FROM orders WHERE report_id = ?1 AND status = 'COMPLETED' ORDER BY updated_at DESC LIMIT 1"
+  )
+    .bind(id)
+    .first<Record<string, unknown>>();
+
   const findings = JSON.parse(String(row.findings_json)) as Finding[];
   const findingsHtml = findings
     .map(
@@ -327,6 +371,90 @@ app.get("/report/:id", async (c) => {
     )
     .join("");
 
+  const hasClientId = Boolean(
+    c.env.PAYPAL_CLIENT_ID &&
+      !c.env.PAYPAL_CLIENT_ID.includes("PASTE_YOUR")
+  );
+
+  const checkoutHtml = paidOrder
+    ? `
+      <div class="card cta">
+        <span class="badge LOW" style="background:#065f46;color:#a7f3d0">PAYMENT CONFIRMED</span>
+        <h3 style="margin-top:10px">Audit / Migration Booked (${escapeHtml(String(paidOrder.sku))})</h3>
+        <p>Transaction <code>${escapeHtml(String(paidOrder.capture_id ?? paidOrder.paypal_order_id))}</code> verified for <strong>$${escapeHtml(String(paidOrder.amount_usd))} USD</strong>.</p>
+        <p><strong>Next Step:</strong> Reply to the email thread with collaborator access to your Shopify store (and Gadget repo if applicable) so your 48-hour build starts immediately.</p>
+      </div>`
+    : `
+      <div class="card cta">
+        <h3>Fix Your 2027 Risks Before Dec 31 / Jan 1 Cutoffs</h3>
+        <p>Zero-lock-in migration from Gadget.dev &amp; legacy ScriptTags to Shopify React Router v7 + Cloudflare Workers/D1 (you own the code, $0–$5/mo infra).</p>
+        <div style="margin:14px 0;line-height:1.9">
+          <label style="cursor:pointer">
+            <input type="radio" name="sku" value="audit_299" checked />
+            <strong>$299</strong> — 48-Hr Full Admin + Codebase Audit (credited toward migration)
+          </label><br/>
+          <label style="cursor:pointer">
+            <input type="radio" name="sku" value="migration_750" />
+            <strong>$750</strong> — Tier-1 Gadget / ScriptTag Migration Deposit
+          </label>
+        </div>
+        ${
+          hasClientId
+            ? `<div id="paypal-button-container" style="max-width:420px;margin-top:16px"></div>`
+            : `<p style="color:#fde68a"><strong>Checkout loading setup:</strong> Add PAYPAL_CLIENT_ID in wrangler.jsonc to render live PayPal buttons.</p>`
+        }
+        <div id="pay-status" style="margin-top:10px;color:#fde68a;font-size:14px"></div>
+        <p style="font-size:12px;color:#94a3b8;margin-top:10px">Supports PayPal &amp; Debit/Credit Cards. Need a USD ACH/Wire invoice instead? Reply to book via Payoneer/Wire.</p>
+      </div>
+      ${
+        hasClientId
+          ? `
+      <script src="https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(c.env.PAYPAL_CLIENT_ID)}&currency=USD&intent=capture"></script>
+      <script>
+        (function(){
+          if (!window.paypal) return;
+          const reportId = ${JSON.stringify(String(row.id))};
+          const statusEl = document.getElementById("pay-status");
+          window.paypal.Buttons({
+            createOrder: async function() {
+              const selected = document.querySelector('input[name="sku"]:checked')?.value || "audit_299";
+              statusEl.textContent = "Creating secure PayPal order...";
+              const res = await fetch("/api/paypal/create-order", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ sku: selected, reportId })
+              });
+              const data = await res.json();
+              if (!res.ok || !data.id) {
+                statusEl.textContent = data.error || "Could not start checkout.";
+                throw new Error(data.error || "createOrder failed");
+              }
+              return data.id;
+            },
+            onApprove: async function(data) {
+              statusEl.textContent = "Verifying capture...";
+              const res = await fetch("/api/paypal/capture-order", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ orderId: data.orderID })
+              });
+              const result = await res.json();
+              if (res.ok && result.ok) {
+                window.location.reload();
+              } else {
+                statusEl.textContent = result.error || "Payment verification failed.";
+              }
+            },
+            onError: function(err) {
+              statusEl.textContent = "PayPal checkout error. Please retry or request an invoice.";
+              console.error(err);
+            }
+          }).render("#paypal-button-container");
+        })();
+      </script>`
+          : ""
+      }`;
+
   return c.html(
     renderPage(
       `2027 Survival Report — ${String(row.domain)}`,
@@ -344,14 +472,161 @@ app.get("/report/:id", async (c) => {
         </div>
       </div>
       ${findingsHtml}
-      <div class="card cta">
-        <h3>Need a Zero-Lock-In 2027 Migration & Full Admin Audit?</h3>
-        <p>We migrate Gadget.dev custom/public apps and legacy ScriptTags onto official Shopify React Router v7 + Cloudflare Workers/D1 (you own the code, $0–$5/mo infra, zero $69/mo PaaS lock-in), with Jan 1 expiring offline tokens and IP allowlists pre-configured.</p>
-        <p><strong>Reply to the sender or email to book a 48-hour Full Admin + Codebase Audit.</strong></p>
-      </div>
+      ${checkoutHtml}
       `
     )
   );
+});
+
+app.post("/api/paypal/create-order", async (c) => {
+  try {
+    const body = (await c.req.json()) as { sku?: string; reportId?: string };
+    const sku = body.sku as ProductSku;
+    const product = PRODUCTS[sku];
+    if (!product || !body.reportId) {
+      return c.json({ error: "Invalid SKU or reportId" }, 400);
+    }
+
+    const audit = await c.env.DB.prepare("SELECT id, domain FROM audits WHERE id = ?1")
+      .bind(body.reportId)
+      .first<{ id: string; domain: string }>();
+
+    if (!audit) {
+      return c.json({ error: "Audit report not found" }, 404);
+    }
+
+    const token = await getPayPalAccessToken(c.env);
+    const res = await fetch(`${paypalBaseUrl(c.env)}/v2/checkout/orders`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        "PayPal-Request-Id": crypto.randomUUID(),
+      },
+      body: JSON.stringify({
+        intent: "CAPTURE",
+        application_context: {
+          brand_name: "2027 Shopify Survival Kit",
+          shipping_preference: "NO_SHIPPING",
+          user_action: "PAY_NOW",
+        },
+        purchase_units: [
+          {
+            reference_id: `${audit.id}:${product.sku}`,
+            custom_id: `${audit.id}:${audit.domain}:${product.sku}`,
+            description: `${product.name} (${audit.domain})`,
+            amount: {
+              currency_code: "USD",
+              value: product.price,
+            },
+          },
+        ],
+      }),
+    });
+
+    const order = (await res.json()) as { id?: string; message?: string };
+    if (!res.ok || !order.id) {
+      return c.json({ error: order.message ?? "PayPal create-order failed" }, 502);
+    }
+
+    const now = new Date().toISOString();
+    await c.env.DB.prepare(
+      `INSERT INTO orders (paypal_order_id, report_id, domain, sku, amount_usd, status, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, 'CREATED', ?6, ?6)`
+    )
+      .bind(order.id, audit.id, audit.domain, product.sku, product.price, now)
+      .run();
+
+    return c.json({ id: order.id });
+  } catch (err) {
+    return c.json(
+      { error: err instanceof Error ? err.message : "Order error" },
+      500
+    );
+  }
+});
+
+app.post("/api/paypal/capture-order", async (c) => {
+  try {
+    const body = (await c.req.json()) as { orderId?: string };
+    if (!body.orderId) {
+      return c.json({ error: "Missing orderId" }, 400);
+    }
+
+    const existing = await c.env.DB.prepare(
+      "SELECT * FROM orders WHERE paypal_order_id = ?1"
+    )
+      .bind(body.orderId)
+      .first<{ sku: ProductSku; amount_usd: string; report_id: string }>();
+
+    if (!existing) {
+      return c.json({ error: "Order not found in D1" }, 404);
+    }
+
+    const token = await getPayPalAccessToken(c.env);
+    const res = await fetch(
+      `${paypalBaseUrl(c.env)}/v2/checkout/orders/${encodeURIComponent(body.orderId)}/capture`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          Prefer: "return=representation",
+          "PayPal-Request-Id": crypto.randomUUID(),
+        },
+      }
+    );
+
+    const data = (await res.json()) as {
+      status?: string;
+      payer?: { email_address?: string };
+      purchase_units?: Array<{
+        payments?: {
+          captures?: Array<{
+            id?: string;
+            status?: string;
+            amount?: { currency_code?: string; value?: string };
+          }>;
+        };
+      }>;
+    };
+
+    const capture = data.purchase_units?.[0]?.payments?.captures?.[0];
+    const verified =
+      res.ok &&
+      data.status === "COMPLETED" &&
+      capture?.status === "COMPLETED" &&
+      capture?.amount?.currency_code === "USD" &&
+      capture?.amount?.value === existing.amount_usd;
+
+    if (!verified) {
+      return c.json(
+        { error: "Capture verification mismatch", status: data.status },
+        400
+      );
+    }
+
+    await c.env.DB.prepare(
+      `UPDATE orders
+       SET status = 'COMPLETED', capture_id = ?1, payer_email = ?2, raw_json = ?3, updated_at = ?4
+       WHERE paypal_order_id = ?5`
+    )
+      .bind(
+        capture?.id ?? null,
+        data.payer?.email_address ?? null,
+        JSON.stringify(data),
+        new Date().toISOString(),
+        body.orderId
+      )
+      .run();
+
+    return c.json({ ok: true, captureId: capture?.id, reportId: existing.report_id });
+  } catch (err) {
+    return c.json(
+      { error: err instanceof Error ? err.message : "Capture failed" },
+      500
+    );
+  }
 });
 
 export default app;
