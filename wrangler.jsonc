@@ -9,7 +9,7 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "client-app-db",
+      "database_name": "survival-scanner-db",
       "database_id": "8a148cbd-a0fd-4280-adac-c692984cc24b"
     }
   ],
