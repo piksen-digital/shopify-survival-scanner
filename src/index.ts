@@ -31,7 +31,7 @@ interface AuditResult {
 const BRAND = {
   name: "One04 Digital",
   product: "2027 Shopify Survival Audit",
-  email: "support@piksendigital.com", // UPDATE to your active business/PayPal contact email
+  email: "george@origynlx.space", // UPDATE to your active business/PayPal contact email
 };
 
 const PRODUCTS = {
