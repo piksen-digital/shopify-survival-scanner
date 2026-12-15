@@ -28,6 +28,12 @@ interface AuditResult {
   createdAt: string;
 }
 
+const BRAND = {
+  name: "One04 Digital",
+  product: "2027 Shopify Survival Audit",
+  email: "support@piksendigital.com", // UPDATE to your active business/PayPal contact email
+};
+
 const PRODUCTS = {
   audit_299: {
     sku: "audit_299",
@@ -160,8 +166,8 @@ async function scanShopifyStorefront(domain: string): Promise<AuditResult> {
 
   const webPixels = Array.from(
     new Set(
-      (html.match(/"type":"app"[^}]*"appLabel":"([^"]+)"/g) ?? []).map((m) => {
-        const label = m.match(/"appLabel":"([^"]+)"/);
+      (html.match(/\\?"type\\?":\\?"APP\\?"[^}]*\\?"appLabel\\?":\\?"([^"\\]+)\\?"/gi) ?? []).map((m) => {
+        const label = m.match(/appLabel\\?":\\?"([^"\\]+)/i);
         return label?.[1] ?? m;
       })
     )
@@ -181,10 +187,10 @@ async function scanShopifyStorefront(domain: string): Promise<AuditResult> {
     riskScore += 55;
     findings.push({
       severity: "CRITICAL",
-      deadline: "Support ends Dec 31, 2026 | Platform shutdown Mar 31, 2027",
+      deadline: "Support ends Dec 31, 2026 | Shutdown Mar 31, 2027",
       title: "Active Gadget.dev (*.gadget.app) Storefront Dependency Detected",
       detail:
-        "This storefront loads assets or endpoints hosted on Gadget.dev. Gadget support ends Dec 31, 2026 and all apps shut down permanently on March 31, 2027. Must migrate to React Router v7 + Cloudflare Workers/own hosting with expiring offline tokens.",
+        "This storefront loads assets or endpoints hosted on Gadget.dev. Gadget support ends Dec 31, 2026 and all apps shut down permanently on March 31, 2027. Must migrate to React Router v7 + Cloudflare Workers/self-hosted infrastructure with expiring offline tokens.",
       evidence: gadgetMatches,
     });
   }
@@ -194,10 +200,10 @@ async function scanShopifyStorefront(domain: string): Promise<AuditResult> {
     findings.push({
       severity: "HIGH",
       deadline: "March 1, 2027 (Hard Cutoff)",
-      title: `${asyncLoadUrls.length} Legacy ScriptTag(s) Will Stop Running`,
+      title: `${asyncLoadUrls.length} Legacy ScriptTag(s) Will Stop Executing`,
       detail:
-        "Shopify stops loading ScriptTags via asyncLoad on March 1, 2027. Any pixel, widget, popup, or app logic injected here will silently disappear unless migrated to Theme App Extensions or Web Pixels.",
-      evidence: asyncLoadUrls.map((u) => `${extractHost(u)} — ${u.slice(0, 90)}`),
+        "Shopify stops executing ScriptTags injected via asyncLoad on March 1, 2027. Any tracking pixels, fraud scripts, financing badges, or custom proxy widgets listed below will silently vanish unless migrated to Theme App Extensions or Web Pixels.",
+      evidence: asyncLoadUrls.map((u) => `${extractHost(u)} — ${u.slice(0, 95)}`),
     });
   }
 
@@ -215,11 +221,10 @@ async function scanShopifyStorefront(domain: string): Promise<AuditResult> {
 
   findings.push({
     severity: "INFO",
-    deadline:
-      "Jan 1, 2027 (Public Apps) / Jan 15 (Admin Warnings) / Apr 1 (403 Cutoff)",
-    title: "Backend & Admin App Audit Required (Cannot Be Scanned Externally)",
+    deadline: "Jan 1, 2027 (Public Apps) • Jan 15 (Admin Warnings) • Apr 1 (403 Cutoff)",
+    title: "Internal Admin & Private App Exposure Check (Not Externally Visible)",
     detail:
-      "External HTML scanning cannot inspect private backend apps for Jan 1, 2027 expiring offline tokens, Nov 2026 IP allowlist compliance, or internal custom apps hosted on Gadget.dev. Run the authenticated Dev/Admin check to clear hidden API breakages.",
+      "Public HTML scanning cannot inspect private custom apps inside Shopify Admin for Jan 1, 2027 expiring offline tokens, Nov 2026 IP allowlist blocks, or internal Gadget.dev backend syncs. An authenticated code/read-only Admin review clears these hidden API risks.",
     evidence: [
       `Modern Theme App Extensions detected: ${appExtensions.length}`,
       `Web Pixels detected: ${webPixels.length}`,
@@ -259,38 +264,219 @@ function renderPage(title: string, bodyHtml: string): string {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>${escapeHtml(title)}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <style>
-    body{font-family:system-ui,-apple-system,sans-serif;background:#0b1020;color:#e8ecf3;margin:0;padding:32px 16px;line-height:1.5}
-    .wrap{max-width:860px;margin:0 auto}
-    .card{background:#131a2e;border:1px solid #26314f;border-radius:12px;padding:24px;margin-bottom:20px}
-    h1,h2,h3{margin-top:0;color:#fff}
-    input[type="text"],input:not([type]){width:100%;max-width:460px;padding:12px 14px;border-radius:8px;border:1px solid #35446b;background:#0b1020;color:#fff;font-size:16px}
-    button{padding:12px 20px;border-radius:8px;border:none;background:#10b981;color:#052e16;font-weight:700;font-size:16px;cursor:pointer}
-    button:hover{background:#34d399}
-    .badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700}
-    .CRITICAL{background:#7f1d1d;color:#fecaca}
-    .HIGH{background:#78350f;color:#fde68a}
-    .LOW,.INFO{background:#1e3a8a;color:#bfdbfe}
-    ul{padding-left:18px}
-    code{background:#0b1020;padding:2px 6px;border-radius:4px;font-size:13px;word-break:break-all}
-    .cta{background:linear-gradient(135deg,#064e3b,#0f172a);border:1px solid #10b981}
+    :root{
+      --bg:#060913;
+      --card:rgba(15,23,42,0.78);
+      --card-solid:#0f172a;
+      --border:rgba(148,163,184,0.16);
+      --border-strong:rgba(52,211,153,0.35);
+      --text:#e2e8f0;
+      --muted:#94a3b8;
+      --accent:#10b981;
+      --accent-bright:#34d399;
+    }
+    *{box-sizing:border-box}
+    body{
+      font-family:'Inter',system-ui,-apple-system,sans-serif;
+      color:var(--text);
+      margin:0;
+      min-height:100vh;
+      background-color:var(--bg);
+      /* Enterprise radial spotlight + subtle architectural blueprint grid (0 external image latency) */
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -15%, rgba(16,185,129,0.18), transparent 70%),
+        radial-gradient(ellipse 60% 40% at 90% 10%, rgba(56,189,248,0.10), transparent 65%),
+        linear-gradient(to right, rgba(148,163,184,0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148,163,184,0.045) 1px, transparent 1px);
+      background-size:100% 100%, 100% 100%, 40px 40px, 40px 40px;
+      line-height:1.6;
+      padding:28px 16px 48px;
+    }
+    .wrap{max-width:900px;margin:0 auto}
+    .topbar{
+      display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;
+      margin-bottom:26px;padding-bottom:16px;border-bottom:1px solid var(--border);
+    }
+    .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff;font-weight:700;letter-spacing:-0.02em;font-size:15px}
+    .brand-mark{
+      width:30px;height:30px;border-radius:8px;display:grid;place-items:center;
+      background:linear-gradient(135deg,#10b981,#0284c7);color:#022c22;font-weight:800;font-size:13px;
+      box-shadow:0 0 20px rgba(16,185,129,0.35);
+    }
+    .nav-links{display:flex;gap:18px;font-size:13px}
+    .nav-links a{color:var(--muted);text-decoration:none}
+    .nav-links a:hover{color:#fff}
+    .card{
+      background:var(--card);
+      backdrop-filter:blur(12px);
+      border:1px solid var(--border);
+      border-radius:16px;
+      padding:26px;
+      margin-bottom:20px;
+      box-shadow:0 20px 50px -20px rgba(0,0,0,0.75);
+    }
+    h1,h2,h3{margin-top:0;color:#fff;letter-spacing:-0.025em}
+    h1{font-size:clamp(24px,3.2vw,32px);line-height:1.2}
+    p{margin:0 0 12px;color:#cbd5e1}
+    .pill{
+      display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;
+      font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;
+      border:1px solid rgba(255,255,255,0.08);
+    }
+    .CRITICAL{background:rgba(153,27,27,0.55);color:#fecaca;border-color:rgba(248,113,113,0.4)}
+    .HIGH{background:rgba(146,64,14,0.55);color:#fde68a;border-color:rgba(251,191,36,0.35)}
+    .LOW,.INFO{background:rgba(30,58,138,0.5);color:#bfdbfe;border-color:rgba(96,165,250,0.3)}
+    .OK{background:rgba(6,95,70,0.65);color:#a7f3d0;border-color:rgba(52,211,153,0.45)}
+    .scan-form{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
+    .scan-input{
+      flex:1;min-width:240px;padding:14px 16px;border-radius:10px;
+      border:1px solid rgba(148,163,184,0.28);background:rgba(2,6,23,0.85);
+      color:#fff;font-size:15px;outline:none;transition:border-color .15s;
+    }
+    .scan-input:focus{border-color:var(--accent)}
+    .btn-primary{
+      padding:14px 24px;border-radius:10px;border:none;cursor:pointer;
+      background:linear-gradient(135deg,#10b981,#059669);color:#022c22;
+      font-weight:700;font-size:15px;box-shadow:0 8px 24px -6px rgba(16,185,129,0.5);
+    }
+    .btn-primary:hover{filter:brightness(1.08)}
+    .timeline{
+      display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:16px
+    }
+    .tl-item{
+      background:rgba(2,6,23,0.65);border:1px solid var(--border);border-radius:10px;padding:12px 14px;
+    }
+    .tl-date{font-size:11px;font-weight:700;color:var(--accent-bright);text-transform:uppercase;letter-spacing:0.05em}
+    .tl-desc{font-size:12.5px;color:#cbd5e1;margin-top:3px}
+    ul{padding-left:18px;margin:10px 0 0}
+    li{margin-bottom:6px;color:#cbd5e1}
+    code{
+      font-family:'JetBrains Mono',monospace;background:rgba(2,6,23,0.85);
+      border:1px solid rgba(148,163,184,0.14);padding:3px 7px;border-radius:6px;
+      font-size:12.5px;color:#e2e8f0;word-break:break-all;
+    }
+    .cta-card{
+      background:linear-gradient(155deg,rgba(6,78,59,0.42),rgba(15,23,42,0.92));
+      border:1px solid var(--border-strong);
+    }
+    .trust-grid{
+      display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:18px 0;
+    }
+    .trust-box{
+      background:rgba(2,6,23,0.55);border:1px solid var(--border);border-radius:10px;padding:14px;
+    }
+    .trust-box strong{display:block;color:#fff;font-size:13.5px;margin-bottom:4px}
+    .trust-box span{font-size:12.5px;color:var(--muted);line-height:1.45;display:block}
+    .sku-option{
+      display:flex;align-items:flex-start;gap:12px;padding:14px 16px;margin-bottom:10px;
+      border-radius:10px;border:1px solid var(--border);background:rgba(2,6,23,0.55);cursor:pointer;
+    }
+    .sku-option:has(input:checked){border-color:var(--accent-bright);background:rgba(16,185,129,0.09)}
+    .sku-option input{margin-top:4px;accent-color:#10b981}
+    .footer{
+      margin-top:36px;padding-top:18px;border-top:1px solid var(--border);
+      display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--muted);
+    }
+    .footer a{color:var(--muted);text-decoration:none;margin-left:14px}
+    .footer a:hover{color:#fff}
   </style>
 </head>
-<body><div class="wrap">${bodyHtml}</div></body></html>`;
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <a class="brand" href="/">
+        <span class="brand-mark">27</span>
+        <span>${escapeHtml(BRAND.name)} <span style="color:#64748b;font-weight:500">/ ${escapeHtml(BRAND.product)}</span></span>
+      </a>
+      <nav class="nav-links">
+        <a href="/">New Scan</a>
+        <a href="/terms">Terms &amp; Refund Policy</a>
+        <a href="/privacy">Privacy Policy</a>
+      </nav>
+    </header>
+
+    ${bodyHtml}
+
+    <footer class="footer">
+      <div>&copy; ${new Date().getUTCFullYear()} ${escapeHtml(BRAND.name)}. Independent Shopify Migration Engineering.</div>
+      <div>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms of Service &amp; Refunds</a>
+        <a href="mailto:${escapeHtml(BRAND.email)}">${escapeHtml(BRAND.email)}</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>`;
 }
 
 app.get("/", (c) => {
   return c.html(
     renderPage(
-      "2027 Shopify Store Survival Scanner",
+      `${BRAND.product} — ${BRAND.name}`,
       `
       <div class="card">
-        <h1>2027 Shopify Store Survival Scanner</h1>
-        <p>Detects storefront <code>*.gadget.app</code> dependencies (shutting down <strong>Mar 31, 2027</strong>) and legacy <code>ScriptTags</code> (breaking <strong>Mar 1, 2027</strong>) in 5 seconds.</p>
-        <form method="POST" action="/scan" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:16px">
-          <input name="domain" placeholder="brand.com or store.myshopify.com" required />
-          <button type="submit">Run Survival Scan</button>
+        <span class="pill HIGH">Urgent Platform Cutoffs: Dec 31, 2026 – Apr 1, 2027</span>
+        <h1 style="margin-top:14px">2027 Shopify Store Survival Scanner</h1>
+        <p>Inspect any Shopify storefront in 5 seconds for shutting-down <code>*.gadget.app</code> endpoints and legacy <code>ScriptTags</code> before customer experience and checkout scripts silently fail.</p>
+        <form class="scan-form" method="POST" action="/scan">
+          <input class="scan-input" name="domain" placeholder="brand.com or store.myshopify.com" required />
+          <button class="btn-primary" type="submit">Run Survival Scan</button>
         </form>
+        <div class="timeline">
+          <div class="tl-item"><div class="tl-date">Dec 31, 2026</div><div class="tl-desc">Gadget.dev support ends</div></div>
+          <div class="tl-item"><div class="tl-date">Jan 1 / Jan 15</div><div class="tl-desc">Expiring tokens enforced &amp; Admin alerts</div></div>
+          <div class="tl-item"><div class="tl-date">Mar 1, 2027</div><div class="tl-desc">Legacy ScriptTags stop loading</div></div>
+          <div class="tl-item"><div class="tl-date">Mar 31 / Apr 1</div><div class="tl-desc">Gadget shutdown &amp; 403 API cutoff</div></div>
+        </div>
+      </div>
+      `
+    )
+  );
+});
+
+app.get("/privacy", (c) => {
+  return c.html(
+    renderPage(
+      `Privacy Policy — ${BRAND.name}`,
+      `
+      <div class="card">
+        <h1>Privacy Policy</h1>
+        <p style="font-size:13px;color:#94a3b8">Effective Date: December 2026 • Controller: ${escapeHtml(BRAND.name)}</p>
+        <h3>1. Data Collected During Public Scans</h3>
+        <p>When you submit a public storefront URL, we fetch publicly accessible storefront HTML to detect exposed third-party script hosts (<code>*.gadget.app</code>, <code>asyncLoad</code> ScriptTags, and Theme App Extensions). We do not access private orders, shopper personal data, or Admin settings during public scans.</p>
+        <h3>2. Audit &amp; Migration Client Data</h3>
+        <p>If you purchase an audit or migration, we process your business contact email, PayPal transaction verification IDs, and only the minimal repository or read-only Store Apps metadata you voluntarily share. We never request customer PII, order histories, or payment credentials—and recommend stripping <code>.env</code> secrets prior to sharing repositories.</p>
+        <h3>3. Payment Processing</h3>
+        <p>Payments are processed directly via PayPal. We store only order verification references (PayPal Order ID, Capture ID, payer email, and SKU) to unlock and fulfill your engagement.</p>
+        <h3>4. Contact &amp; Deletion Requests</h3>
+        <p>Request report removal or data deletion anytime at <a href="mailto:${escapeHtml(BRAND.email)}" style="color:#34d399">${escapeHtml(BRAND.email)}</a>.</p>
+      </div>
+      `
+    )
+  );
+});
+
+app.get("/terms", (c) => {
+  return c.html(
+    renderPage(
+      `Terms & Refund Policy — ${BRAND.name}`,
+      `
+      <div class="card">
+        <h1>Terms of Service &amp; Refund Policy</h1>
+        <p style="font-size:13px;color:#94a3b8">Effective Date: December 2026 • Provider: ${escapeHtml(BRAND.name)}</p>
+        <h3>1. Scope of 48-Hour Full Audit ($299)</h3>
+        <p>Includes an engineering review of your shared Gadget/app repository (or read-only Apps/Theme export), an itemized 2027 deprecation risk scorecard (Expiring Offline Tokens, IP Allowlist compliance, ScriptTag/Checkout deprecations), and a fixed-price migration quote delivered within 48 business hours of receiving required codebase/read-only access.</p>
+        <h3>2. 100% Migration Credit &amp; Refund Guarantee</h3>
+        <p>Your $299 audit fee is credited 100% toward any migration engagement booked within 30 days. If we determine no actionable migration work is needed—or if you cancel prior to submitting repository/theme access—you receive a full refund.</p>
+        <h3>3. Zero Lock-In Code Ownership</h3>
+        <p>All migrated applications are delivered in source-code form (Shopify React Router v7 + Cloudflare Workers/D1) directly to your organization's GitHub, Cloudflare, and Shopify Dev Dashboard accounts with no recurring platform lock-in fees.</p>
+        <h3>4. Contact</h3>
+        <p>Questions or refund requests: <a href="mailto:${escapeHtml(BRAND.email)}" style="color:#34d399">${escapeHtml(BRAND.email)}</a>.</p>
       </div>
       `
     )
@@ -327,7 +513,7 @@ app.post("/scan", async (c) => {
     return c.html(
       renderPage(
         "Scan Error",
-        `<div class="card"><h2>Could not scan storefront</h2><p>${escapeHtml(msg)}</p><a href="/" style="color:#34d399">Back</a></div>`
+        `<div class="card"><h2>Could not scan storefront</h2><p>${escapeHtml(msg)}</p><a href="/" style="color:#34d399">&larr; Scan another domain</a></div>`
       ),
       400
     );
@@ -342,7 +528,7 @@ app.get("/report/:id", async (c) => {
 
   if (!row) {
     return c.html(
-      renderPage("Not Found", `<div class="card"><h2>Report not found</h2></div>`),
+      renderPage("Report Not Found", `<div class="card"><h2>Report not found</h2><p><a href="/" style="color:#34d399">Run a new scan &rarr;</a></p></div>`),
       404
     );
   }
@@ -358,9 +544,11 @@ app.get("/report/:id", async (c) => {
     .map(
       (f) => `
       <div class="card">
-        <span class="badge ${f.severity}">${f.severity}</span>
-        <span style="margin-left:8px;font-size:13px;color:#94a3b8">${escapeHtml(f.deadline)}</span>
-        <h3 style="margin-top:10px">${escapeHtml(f.title)}</h3>
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+          <span class="pill ${f.severity}">${f.severity}</span>
+          <span style="font-size:12.5px;color:#94a3b8;font-weight:500">${escapeHtml(f.deadline)}</span>
+        </div>
+        <h3 style="margin-bottom:8px">${escapeHtml(f.title)}</h3>
         <p>${escapeHtml(f.detail)}</p>
         ${
           f.evidence.length
@@ -372,39 +560,72 @@ app.get("/report/:id", async (c) => {
     .join("");
 
   const hasClientId = Boolean(
-    c.env.PAYPAL_CLIENT_ID &&
-      !c.env.PAYPAL_CLIENT_ID.includes("PASTE_YOUR")
+    c.env.PAYPAL_CLIENT_ID && !c.env.PAYPAL_CLIENT_ID.includes("PASTE_YOUR")
   );
 
   const checkoutHtml = paidOrder
     ? `
-      <div class="card cta">
-        <span class="badge LOW" style="background:#065f46;color:#a7f3d0">PAYMENT CONFIRMED</span>
-        <h3 style="margin-top:10px">Audit / Migration Booked (${escapeHtml(String(paidOrder.sku))})</h3>
-        <p>Transaction <code>${escapeHtml(String(paidOrder.capture_id ?? paidOrder.paypal_order_id))}</code> verified for <strong>$${escapeHtml(String(paidOrder.amount_usd))} USD</strong>.</p>
-        <p><strong>Next Step:</strong> Reply to the email thread with collaborator access to your Shopify store (and Gadget repo if applicable) so your 48-hour build starts immediately.</p>
+      <div class="card cta-card">
+        <span class="pill OK">PAYMENT CONFIRMED</span>
+        <h2 style="margin-top:12px">Your 2027 Audit / Migration Slot Is Reserved</h2>
+        <p>Verified PayPal transaction <code>${escapeHtml(String(paidOrder.capture_id ?? paidOrder.paypal_order_id))}</code> for <strong>$${escapeHtml(String(paidOrder.amount_usd))} USD</strong> (<code>${escapeHtml(String(paidOrder.sku))}</code>).</p>
+        <div class="trust-grid">
+          <div class="trust-box">
+            <strong>Option A: Zero-Store-Access Repo Audit</strong>
+            <span>Send a stripped <code>.zip</code> (from <code>npx ggt pull</code>) or read-only GitHub invite + exported Theme <code>.zip</code>. Zero Shopify customer data needed.</span>
+          </div>
+          <div class="trust-box">
+            <strong>Option B: Read-Only Apps Check</strong>
+            <span>Want us to check installed Admin apps? Grant <em>Apps (View Only)</em> collaborator access—explicitly omit Orders, Customers &amp; Financials.</span>
+          </div>
+        </div>
+        <p style="margin-top:10px"><strong>Send repo/theme export or questions to:</strong> <a href="mailto:${escapeHtml(BRAND.email)}?subject=${encodeURIComponent(`Audit Onboarding — ${String(row.domain)} (${String(row.id)})`)}" style="color:#34d399">${escapeHtml(BRAND.email)}</a></p>
       </div>`
     : `
-      <div class="card cta">
-        <h3>Fix Your 2027 Risks Before Dec 31 / Jan 1 Cutoffs</h3>
-        <p>Zero-lock-in migration from Gadget.dev &amp; legacy ScriptTags to Shopify React Router v7 + Cloudflare Workers/D1 (you own the code, $0–$5/mo infra).</p>
-        <div style="margin:14px 0;line-height:1.9">
-          <label style="cursor:pointer">
+      <div class="card cta-card">
+        <span class="pill OK">Zero Lock-In • Client-Owned Deployment</span>
+        <h2 style="margin-top:12px">Fix Your 2027 Risks Before Dec 31 / Jan 1 Cutoffs</h2>
+        <p>We migrate Gadget.dev apps and legacy ScriptTags onto Shopify's official <strong>React Router v7 + Cloudflare Workers/D1</strong> stack—with expiring offline tokens, refresh mutex, and IP allowlists pre-configured.</p>
+
+        <div class="trust-grid">
+          <div class="trust-box">
+            <strong>Zero Customer PII Required</strong>
+            <span>Audit works via read-only code/theme <code>.zip</code> or read-only <em>Apps View</em> permission—never Orders or Customer data.</span>
+          </div>
+          <div class="trust-box">
+            <strong>Zero $69/mo PaaS Lock-In</strong>
+            <span>Deployed straight to your own GitHub, Cloudflare ($0–$5/mo), and Shopify Dev Dashboard—you keep 100% ownership.</span>
+          </div>
+          <div class="trust-box">
+            <strong>100% Credited Guarantee</strong>
+            <span>The $299 audit fee credits 100% toward your migration—or full refund if no actionable 2027 breakages exist.</span>
+          </div>
+        </div>
+
+        <div style="margin:18px 0">
+          <label class="sku-option">
             <input type="radio" name="sku" value="audit_299" checked />
-            <strong>$299</strong> — 48-Hr Full Admin + Codebase Audit (credited toward migration)
-          </label><br/>
-          <label style="cursor:pointer">
+            <div>
+              <strong style="color:#fff">$299 USD — 48-Hr Full Codebase &amp; Apps Audit</strong>
+              <div style="font-size:13px;color:#94a3b8">Itemized 2027 breakage scorecard + fixed migration quote (100% credited).</div>
+            </div>
+          </label>
+          <label class="sku-option">
             <input type="radio" name="sku" value="migration_750" />
-            <strong>$750</strong> — Tier-1 Gadget / ScriptTag Migration Deposit
+            <div>
+              <strong style="color:#fff">$750 USD — Tier-1 Gadget / ScriptTag Migration Deposit</strong>
+              <div style="font-size:13px;color:#94a3b8">Full port to React Router v7 + Cloudflare Workers/D1 on your Dev Store &amp; live store.</div>
+            </div>
           </label>
         </div>
+
         ${
           hasClientId
             ? `<div id="paypal-button-container" style="max-width:420px;margin-top:16px"></div>`
-            : `<p style="color:#fde68a"><strong>Checkout loading setup:</strong> Add PAYPAL_CLIENT_ID in wrangler.jsonc to render live PayPal buttons.</p>`
+            : `<p style="color:#fde68a"><strong>Checkout configuration pending:</strong> Set PAYPAL_CLIENT_ID in wrangler.jsonc.</p>`
         }
         <div id="pay-status" style="margin-top:10px;color:#fde68a;font-size:14px"></div>
-        <p style="font-size:12px;color:#94a3b8;margin-top:10px">Supports PayPal &amp; Debit/Credit Cards. Need a USD ACH/Wire invoice instead? Reply to book via Payoneer/Wire.</p>
+        <p style="font-size:12px;color:#94a3b8;margin-top:12px">Protected by PayPal Buyer &amp; Seller Protection. Prefer a USD Wire/ACH invoice? Email <a href="mailto:${escapeHtml(BRAND.email)}" style="color:#cbd5e1">${escapeHtml(BRAND.email)}</a>.</p>
       </div>
       ${
         hasClientId
@@ -460,14 +681,15 @@ app.get("/report/:id", async (c) => {
       `2027 Survival Report — ${String(row.domain)}`,
       `
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px">
           <div>
-            <h1 style="margin-bottom:4px">${escapeHtml(String(row.domain))}</h1>
-            <div style="color:#94a3b8;font-size:14px">Scanned ${escapeHtml(String(row.created_at))} • Shareable ID: <code>${escapeHtml(String(row.id))}</code></div>
+            <span class="pill ${escapeHtml(String(row.risk_level))}">${escapeHtml(String(row.risk_level))} RISK</span>
+            <h1 style="margin:10px 0 6px">${escapeHtml(String(row.domain))}</h1>
+            <div style="color:#94a3b8;font-size:13px">Scanned ${escapeHtml(String(row.created_at))} &bull; Report ID: <code>${escapeHtml(String(row.id))}</code></div>
           </div>
-          <div style="text-align:right">
-            <div style="font-size:32px;font-weight:800">${escapeHtml(String(row.risk_score))}/100</div>
-            <span class="badge ${escapeHtml(String(row.risk_level))}">${escapeHtml(String(row.risk_level))} RISK</span>
+          <div style="text-align:right;background:rgba(2,6,23,0.65);border:1px solid var(--border);border-radius:14px;padding:14px 20px;min-width:130px">
+            <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#94a3b8;font-weight:700">Exposure Score</div>
+            <div style="font-size:34px;font-weight:800;color:#fff;line-height:1.15">${escapeHtml(String(row.risk_score))}<span style="font-size:16px;color:#64748b">/100</span></div>
           </div>
         </div>
       </div>
@@ -506,7 +728,7 @@ app.post("/api/paypal/create-order", async (c) => {
       body: JSON.stringify({
         intent: "CAPTURE",
         application_context: {
-          brand_name: "2027 Shopify Survival Kit",
+          brand_name: `${BRAND.name} — ${BRAND.product}`,
           shipping_preference: "NO_SHIPPING",
           user_action: "PAY_NOW",
         },
