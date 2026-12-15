@@ -14,8 +14,8 @@
     }
   ],
   "vars": {
-    "PAYPAL_MODE": "sandbox",
-    "PAYPAL_CLIENT_ID": "BAAOirgZSOqZpy61yZkAWL__Mk9WEKR5EbtbHg7vHR5SjWyXQXljKVLfup8_xYrJPLrDkvPGfWnK1ZMWI0"
+    "PAYPAL_MODE": "live",
+    "PAYPAL_CLIENT_ID": "BAAoL7qPqphWnC0aabUMQ_kJ5Z2O2RgzI9_3DCZXN7c73-kpFMhpxoFuCJVKV3Q8cPZmbQpXMGDR3QWyVg"
   },
   "secrets": {
     "required": ["PAYPAL_CLIENT_SECRET"]
